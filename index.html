@@ -184,7 +184,7 @@
   <header class="nav">
     <a class="brand" href="./">videy</a>
     <div class="nav-actions">
-      <button class="btn-ghost" id="authBtn" type="button">Log In</button>
+      <button class="btn-ghost" id="authBtn" type="button">Unlock</button>
       <button class="btn-dark" id="navUploadBtn" type="button">Upload</button>
     </div>
   </header>
@@ -208,19 +208,20 @@
     </div>
   </section>
 
+  <!-- Modal PIN -->
   <div class="backdrop" id="authModal">
     <div class="modal">
       <div class="modal-head">
-        <h2>Log In</h2>
+        <h2>Admin PIN</h2>
         <button class="close-btn" data-close="authModal" type="button">&times;</button>
       </div>
-      <input class="field" type="email" id="authEmail" placeholder="Email" autocomplete="email" />
-      <input class="field" type="password" id="authPassword" placeholder="Password" autocomplete="current-password" />
-      <button class="btn-dark" id="loginSubmit" type="button" style="width:100%;">Log In</button>
+      <input class="field" type="password" id="pinInput" placeholder="Enter PIN" autocomplete="off" />
+      <button class="btn-dark" id="pinSubmit" type="button" style="width:100%;">Unlock Upload</button>
       <div class="status" id="authStatus"></div>
     </div>
   </div>
 
+  <!-- Modal Upload (Simpan Link MP4) -->
   <div class="backdrop" id="uploadModal">
     <div class="modal">
       <div class="modal-head">
@@ -237,20 +238,24 @@
   </div>
 
   <script>
+    const ADMIN_PIN = "123456"; // Ganti dengan PIN Anda
+    const SESSION_KEY = "videy1";
+
     const authBtn = document.getElementById("authBtn");
     const authModal = document.getElementById("authModal");
     const uploadModal = document.getElementById("uploadModal");
     const authStatus = document.getElementById("authStatus");
     const uploadStatus = document.getElementById("uploadStatus");
 
-    window.__videyState = {
-      user: null,
-      pendingUploadOpen: false,
-      firebaseReady: false,
-      signOut: null,
-      login: null,
-      saveVideo: null
-    };
+    let pendingUploadOpen = false;
+
+    function isUnlocked() {
+      return sessionStorage.getItem(SESSION_KEY) === "1";
+    }
+
+    function syncAuthUi() {
+      authBtn.textContent = isUnlocked() ? "Lock" : "Unlock";
+    }
 
     function openModal(el) { el.classList.add("open"); }
     function closeModal(el) { el.classList.remove("open"); }
@@ -264,27 +269,22 @@
       });
     });
 
-    authBtn.addEventListener("click", async () => {
-      if (window.__videyState.user && window.__videyState.signOut) {
-        await window.__videyState.signOut();
+    authBtn.addEventListener("click", () => {
+      if (isUnlocked()) {
+        sessionStorage.removeItem(SESSION_KEY);
+        syncAuthUi();
         return;
       }
-      authStatus.textContent = window.__videyState.firebaseReady
-        ? ""
-        : "Firebase SDK belum termuat (cek koneksi / ad-blocker / hosting HTTPS).";
+      authStatus.textContent = "";
+      document.getElementById("pinInput").value = "";
       openModal(authModal);
     });
 
     function handleUploadClick() {
-      if (!window.__videyState.firebaseReady) {
-        authStatus.textContent = "Firebase SDK belum termuat (cek koneksi / ad-blocker / hosting HTTPS).";
-        window.__videyState.pendingUploadOpen = true;
-        openModal(authModal);
-        return;
-      }
-      if (!window.__videyState.user) {
-        window.__videyState.pendingUploadOpen = true;
-        authStatus.textContent = "Log in first to save a video link.";
+      if (!isUnlocked()) {
+        pendingUploadOpen = true;
+        authStatus.textContent = "Masukkan PIN admin dulu.";
+        document.getElementById("pinInput").value = "";
         openModal(authModal);
         return;
       }
@@ -296,22 +296,22 @@
     document.getElementById("navUploadBtn").addEventListener("click", handleUploadClick);
     document.getElementById("heroUploadBtn").addEventListener("click", handleUploadClick);
 
-    document.getElementById("loginSubmit").addEventListener("click", async () => {
-      if (!window.__videyState.login) {
-        authStatus.textContent = "Firebase Auth belum siap.";
-        return;
+    document.getElementById("pinSubmit").addEventListener("click", () => {
+      const val = document.getElementById("pinInput").value;
+      if (val === ADMIN_PIN) {
+        sessionStorage.setItem(SESSION_KEY, "1");
+        syncAuthUi();
+        authStatus.textContent = "";
+        closeModal(authModal);
+        if (pendingUploadOpen) {
+          pendingUploadOpen = false;
+          document.getElementById("shareBox").style.display = "none";
+          uploadStatus.textContent = "";
+          openModal(uploadModal);
+        }
+      } else {
+        authStatus.textContent = "PIN salah.";
       }
-      const email = document.getElementById("authEmail").value.trim();
-      const pass = document.getElementById("authPassword").value;
-      await window.__videyState.login(email, pass);
-    });
-
-    document.getElementById("saveVideoBtn").addEventListener("click", async () => {
-      if (!window.__videyState.saveVideo) {
-        uploadStatus.textContent = "Firebase Database belum siap.";
-        return;
-      }
-      await window.__videyState.saveVideo();
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
@@ -320,113 +320,92 @@
       copyBtn.textContent = "Copied!";
       setTimeout(() => (copyBtn.textContent = "Copy Link"), 1600);
     });
+
+    syncAuthUi();
   </script>
 
   <script type="module">
-    try {
-      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-      const { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
-      const { getDatabase, ref, push, set, get } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, set, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-      const firebaseConfig = {
-        apiKey: "AIzaSyCRLsUubgVtORoxtRXkHvftOLUAjrYfykA",
-        authDomain: "videos-8c271.firebaseapp.com",
-        databaseURL: "https://videos-8c271-default-rtdb.firebaseio.com",
-        projectId: "videos-8c271",
-        storageBucket: "videos-8c271.firebasestorage.app",
-        messagingSenderId: "114410080943",
-        appId: "1:114410080943:web:4ebc7c87612a1bae4c625a"
-      };
+    const firebaseConfig = {
+      apiKey: "AIzaSyCRLsUubgVtORoxtRXkHvftOLUAjrYfykA",
+      authDomain: "videos-8c271.firebaseapp.com",
+      databaseURL: "https://videos-8c271-default-rtdb.firebaseio.com",
+      projectId: "videos-8c271",
+      storageBucket: "videos-8c271.firebasestorage.app",
+      messagingSenderId: "114410080943",
+      appId: "1:114410080943:web:4ebc7c87612a1bae4c625a"
+    };
 
-      const app = initializeApp(firebaseConfig);
-      const auth = getAuth(app);
-      const db = getDatabase(app);
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
 
-      window.__videyState.firebaseReady = true;
-      window.__videyState.signOut = () => signOut(auth);
-      window.__videyState.login = async (email, pass) => {
-        try {
-          await signInWithEmailAndPassword(auth, email, pass);
-          authStatus.textContent = "Signed in.";
-        } catch (err) {
-          authStatus.textContent = err.message;
-        }
-      };
+    const isHttpsUrl = (val) => {
+      try { return new URL(val).protocol === "https:"; } catch { return false; }
+    };
 
-      const isHttpsUrl = (val) => {
-        try { return new URL(val).protocol === "https:"; } catch { return false; }
-      };
-
-      window.__videyState.saveVideo = async () => {
-        const title = document.getElementById("videoTitleInput").value.trim() || "Video";
-        const videoUrl = document.getElementById("videoUrlInput").value.trim();
-        const posterUrl = document.getElementById("posterUrlInput").value.trim();
-        const shareBox = document.getElementById("shareBox");
-        const btn = document.getElementById("saveVideoBtn");
-
-        if (!isHttpsUrl(videoUrl)) {
-          uploadStatus.textContent = "Enter a valid HTTPS MP4 URL.";
-          return;
-        }
-        if (posterUrl && !isHttpsUrl(posterUrl)) {
-          uploadStatus.textContent = "Poster URL must be HTTPS.";
-          return;
-        }
-
-        btn.disabled = true;
-        shareBox.style.display = "none";
-
-        try {
-          const newRef = push(ref(db, "videos"));
-          await set(newRef, {
-            title,
-            videoUrl,
-            posterUrl: posterUrl || "",
-            createdAt: Date.now()
-          });
-          const shareUrl = `${location.origin}${location.pathname}?v=${newRef.key}`;
-          shareBox.innerHTML = `Share link:<br><a href="${shareUrl}" target="_blank" rel="noopener">${shareUrl}</a>`;
-          shareBox.style.display = "block";
-          document.getElementById("videoUrlInput").value = "";
-          document.getElementById("posterUrlInput").value = "";
-          uploadStatus.textContent = "Saved.";
-        } catch (err) {
-          uploadStatus.textContent = err.message;
-        } finally {
-          btn.disabled = false;
-        }
-      };
-
-      onAuthStateChanged(auth, (user) => {
-        window.__videyState.user = user;
-        authBtn.textContent = user ? "Log Out" : "Log In";
-        if (user && window.__videyState.pendingUploadOpen) {
-          window.__videyState.pendingUploadOpen = false;
-          closeModal(authModal);
-          openModal(uploadModal);
-        }
-      });
-
-      const videoId = new URLSearchParams(location.search).get("v");
-      if (videoId) {
-        document.getElementById("heroView").style.display = "none";
-        document.getElementById("playerView").style.display = "block";
-        const snap = await get(ref(db, `videos/${videoId}`));
-        const videoEl = document.getElementById("videoEl");
-        const titleEl = document.getElementById("videoTitle");
-        if (snap.exists()) {
-          const data = snap.val();
-          videoEl.src = data.videoUrl;
-          if (data.posterUrl) videoEl.poster = data.posterUrl;
-          titleEl.textContent = data.title || "Video";
-          document.title = `${data.title || "Video"} — videy`;
-        } else {
-          videoEl.style.display = "none";
-          titleEl.textContent = "Video not found.";
-        }
+    document.getElementById("saveVideoBtn").addEventListener("click", async () => {
+      if (!isUnlocked()) {
+        uploadStatus.textContent = "Sesi terkunci. Klik Lock/Unlock dan masukkan PIN.";
+        return;
       }
-    } catch (err) {
-      authStatus.textContent = "Gagal memuat Firebase SDK: " + err.message;
+      const title = document.getElementById("videoTitleInput").value.trim() || "Video";
+      const videoUrl = document.getElementById("videoUrlInput").value.trim();
+      const posterUrl = document.getElementById("posterUrlInput").value.trim();
+      const shareBox = document.getElementById("shareBox");
+      const btn = document.getElementById("saveVideoBtn");
+
+      if (!isHttpsUrl(videoUrl)) {
+        uploadStatus.textContent = "Enter a valid HTTPS MP4 URL.";
+        return;
+      }
+      if (posterUrl && !isHttpsUrl(posterUrl)) {
+        uploadStatus.textContent = "Poster URL must be HTTPS.";
+        return;
+      }
+
+      btn.disabled = true;
+      shareBox.style.display = "none";
+
+      try {
+        const newRef = push(ref(db, "videos"));
+        await set(newRef, {
+          title,
+          videoUrl,
+          posterUrl: posterUrl || "",
+          createdAt: Date.now()
+        });
+        const shareUrl = `${location.origin}${location.pathname}?v=${newRef.key}`;
+        shareBox.innerHTML = `Share link:<br><a href="${shareUrl}" target="_blank" rel="noopener">${shareUrl}</a>`;
+        shareBox.style.display = "block";
+        document.getElementById("videoUrlInput").value = "";
+        document.getElementById("posterUrlInput").value = "";
+        uploadStatus.textContent = "Saved.";
+      } catch (err) {
+        uploadStatus.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const videoId = new URLSearchParams(location.search).get("v");
+    if (videoId) {
+      document.getElementById("heroView").style.display = "none";
+      document.getElementById("playerView").style.display = "block";
+      const snap = await get(ref(db, `videos/${videoId}`));
+      const videoEl = document.getElementById("videoEl");
+      const titleEl = document.getElementById("videoTitle");
+      if (snap.exists()) {
+        const data = snap.val();
+        videoEl.src = data.videoUrl;
+        if (data.posterUrl) videoEl.poster = data.posterUrl;
+        titleEl.textContent = data.title || "Video";
+        document.title = `${data.title || "Video"} — videy`;
+      } else {
+        videoEl.style.display = "none";
+        titleEl.textContent = "Video not found.";
+      }
     }
   </script>
 </body>
