@@ -26,12 +26,13 @@
     }
     .nav {
       width: 100%;
-      max-width: 1200px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 20px 28px;
+      padding: 20px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
     }
     .brand {
       font-size: 1.55rem;
@@ -52,30 +53,103 @@
     }
     .btn-dark:hover { background: var(--btn-hover); }
     .btn-dark:disabled { opacity: 0.6; cursor: not-allowed; }
-    .hero {
-      flex: 1;
+
+    /* Home / Gallery View */
+    .home-wrap {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 24px 72px;
+    }
+    .home-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .home-head h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+    .home-sub {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .video-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      text-decoration: none;
+      color: var(--ink);
       display: flex;
       flex-direction: column;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .video-card:hover {
+      transform: translateY(-2px);
+      border-color: #cbd5e1;
+    }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0f172a;
+      display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
+      color: #cbd5e1;
+      font-size: 0.85rem;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .card-body {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-badge {
+      font-size: 0.78rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .empty-state {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 44px 20px;
       text-align: center;
-      padding: 36px 20px 80px;
+      color: var(--muted);
     }
-    .hero h1 {
-      margin: 0;
-      font-size: clamp(2.1rem, 5vw, 3.4rem);
-      line-height: 1.08;
-      letter-spacing: -0.035em;
-      font-weight: 800;
-      max-width: 620px;
-    }
-    .hero p { margin: 14px 0 28px; color: var(--muted); font-size: 1rem; }
-    .hero-cta { padding: 13px 26px; font-size: 0.98rem; border-radius: 999px; }
+
+    /* Player View (?v=...) */
     .player-wrap {
       display: none;
       width: 100%;
       max-width: 760px;
-      margin: 16px auto 64px;
+      margin: 12px auto 64px;
       padding: 0 20px;
     }
     .player-card {
@@ -104,7 +178,12 @@
       font-weight: 600;
       font-size: 0.88rem;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
     }
+
+    /* Modal */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -191,14 +270,19 @@
 </head>
 <body>
   <header class="nav">
-    <a class="brand" href="./">videy</a>
+    <a class="brand" id="brandLink" href="./">videy</a>
     <button class="btn-dark" id="navUploadBtn" type="button">Upload</button>
   </header>
 
-  <main class="hero" id="heroView">
-    <h1>Upload your videos<br />and share</h1>
-    <p>Free and simple video hosting.</p>
-    <button class="btn-dark hero-cta" id="heroUploadBtn" type="button">Upload Video</button>
+  <main class="home-wrap" id="homeView">
+    <div class="home-head">
+      <h1>Uploaded Videos</h1>
+      <span class="home-sub" id="videoCount">Loading...</span>
+    </div>
+    <div class="grid" id="videoGrid"></div>
+    <div class="empty-state" id="emptyState" style="display:none;">
+      Belum ada video yang di-upload. Klik <strong>Upload</strong> untuk menambahkan link MP4.
+    </div>
   </main>
 
   <section class="player-wrap" id="playerView">
@@ -208,7 +292,7 @@
         <h1 class="player-title" id="videoTitle">Loading...</h1>
         <div class="player-actions">
           <button class="btn-outline" id="copyBtn" type="button">Copy Link</button>
-          <a class="btn-outline" href="./" style="text-decoration:none;">Home</a>
+          <a class="btn-outline" id="homeBtn" href="./">Home</a>
         </div>
       </div>
     </div>
@@ -302,7 +386,6 @@
     }
 
     document.getElementById("navUploadBtn").addEventListener("click", openUploadModal);
-    document.getElementById("heroUploadBtn").addEventListener("click", openUploadModal);
     document.getElementById("closeUploadBtn").addEventListener("click", closeUploadModal);
     uploadModal.addEventListener("click", (e) => {
       if (e.target === uploadModal) closeUploadModal();
@@ -333,9 +416,130 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
+    const homeView = document.getElementById("homeView");
+    const playerView = document.getElementById("playerView");
+    const videoGrid = document.getElementById("videoGrid");
+    const emptyState = document.getElementById("emptyState");
+    const videoCount = document.getElementById("videoCount");
+    const videoEl = document.getElementById("videoEl");
+
     const isHttpsUrl = (val) => {
       try { return new URL(val).protocol === "https:"; } catch { return false; }
     };
+
+    function getBaseUrl() {
+      return `${location.origin}${location.pathname}`;
+    }
+
+    function escapeHtml(str = "") {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function loadHomeGallery() {
+      homeView.style.display = "block";
+      playerView.style.display = "none";
+      videoEl.pause();
+      videoEl.removeAttribute("src");
+      document.title = "videy — Uploaded Videos";
+      videoCount.textContent = "Loading...";
+
+      try {
+        const snap = await get(ref(db, "videos"));
+        if (!snap.exists()) {
+          videoGrid.innerHTML = "";
+          emptyState.style.display = "block";
+          videoCount.textContent = "0 videos";
+          return;
+        }
+
+        const raw = snap.val();
+        const items = Object.entries(raw)
+          .map(([id, data]) => ({ id, ...(data || {}) }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        emptyState.style.display = "none";
+        videoCount.textContent = `${items.length} videos`;
+
+        const base = getBaseUrl();
+        videoGrid.innerHTML = items.map((item) => {
+          const poster = item.posterDataUrl || item.posterUrl || "";
+          const href = `${base}?v=${encodeURIComponent(item.id)}`;
+          const safeTitle = escapeHtml(item.title || "Video");
+          const thumbHtml = poster
+            ? `<img src="${escapeHtml(poster)}" alt="${safeTitle}" loading="lazy" />`
+            : `<span>MP4</span>`;
+
+          return `
+            <a class="video-card" href="${href}" data-video-id="${escapeHtml(item.id)}">
+              <div class="thumb">${thumbHtml}</div>
+              <div class="card-body">
+                <div class="card-title">${safeTitle}</div>
+                <span class="card-badge">Watch</span>
+              </div>
+            </a>
+          `;
+        }).join("");
+      } catch (err) {
+        videoCount.textContent = "Error";
+        emptyState.style.display = "block";
+        emptyState.textContent = "Gagal memuat daftar video: " + err.message;
+      }
+    }
+
+    async function loadPlayer(videoId) {
+      homeView.style.display = "none";
+      playerView.style.display = "block";
+      const titleEl = document.getElementById("videoTitle");
+      titleEl.textContent = "Loading...";
+
+      const snap = await get(ref(db, `videos/${videoId}`));
+      if (snap.exists()) {
+        const data = snap.val();
+        videoEl.src = data.videoUrl;
+        const poster = data.posterDataUrl || data.posterUrl;
+        if (poster) videoEl.poster = poster;
+        else videoEl.removeAttribute("poster");
+        titleEl.textContent = data.title || "Video";
+        document.title = `${data.title || "Video"} — videy`;
+      } else {
+        videoEl.removeAttribute("src");
+        titleEl.textContent = "Video not found.";
+      }
+    }
+
+    async function renderRoute() {
+      const videoId = new URLSearchParams(location.search).get("v");
+      if (videoId) {
+        await loadPlayer(videoId);
+      } else {
+        await loadHomeGallery();
+      }
+    }
+
+    function navigateTo(url) {
+      history.pushState({}, "", url);
+      renderRoute();
+    }
+
+    document.getElementById("homeBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      navigateTo(getBaseUrl());
+    });
+    document.getElementById("brandLink").addEventListener("click", (e) => {
+      e.preventDefault();
+      navigateTo(getBaseUrl());
+    });
+    videoGrid.addEventListener("click", (e) => {
+      const card = e.target.closest(".video-card");
+      if (!card) return;
+      e.preventDefault();
+      navigateTo(card.getAttribute("href"));
+    });
+    window.addEventListener("popstate", renderRoute);
 
     document.getElementById("saveVideoBtn").addEventListener("click", async () => {
       const title = document.getElementById("videoTitleInput").value.trim() || "Video";
@@ -358,7 +562,7 @@
           posterDataUrl: compressedPosterDataUrl || "",
           createdAt: Date.now()
         });
-        const shareUrl = `${location.origin}${location.pathname}?v=${newRef.key}`;
+        const shareUrl = `${getBaseUrl()}?v=${newRef.key}`;
         shareBox.innerHTML = `Share link:<br><a href="${shareUrl}" target="_blank" rel="noopener">${shareUrl}</a>`;
         shareBox.style.display = "block";
         document.getElementById("videoUrlInput").value = "";
@@ -366,6 +570,10 @@
         compressedPosterDataUrl = "";
         posterPreviewWrap.style.display = "none";
         uploadStatus.textContent = "Saved.";
+
+        if (homeView.style.display !== "none") {
+          await loadHomeGallery();
+        }
       } catch (err) {
         uploadStatus.textContent = err.message;
       } finally {
@@ -373,25 +581,7 @@
       }
     });
 
-    const videoId = new URLSearchParams(location.search).get("v");
-    if (videoId) {
-      document.getElementById("heroView").style.display = "none";
-      document.getElementById("playerView").style.display = "block";
-      const snap = await get(ref(db, `videos/${videoId}`));
-      const videoEl = document.getElementById("videoEl");
-      const titleEl = document.getElementById("videoTitle");
-      if (snap.exists()) {
-        const data = snap.val();
-        videoEl.src = data.videoUrl;
-        const poster = data.posterDataUrl || data.posterUrl;
-        if (poster) videoEl.poster = poster;
-        titleEl.textContent = data.title || "Video";
-        document.title = `${data.title || "Video"} — videy`;
-      } else {
-        videoEl.style.display = "none";
-        titleEl.textContent = "Video not found.";
-      }
-    }
+    renderRoute();
   </script>
 </body>
 </html>
