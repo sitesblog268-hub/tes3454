@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Player</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: #0b0d12; color: #f5f7fb;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .container { width: 100%; max-width: 720px; }
+    .ad-slot {
+      width: 100%; min-height: 54px; margin: 10px 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .player-box {
+      position: relative; width: 100%; background: #000;
+      border-radius: 12px; overflow: hidden; border: 1px solid #1f2430;
+    }
+    video { width: 100%; display: block; max-height: 75vh; }
+    .play-overlay {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      background: rgba(0, 0, 0, 0.35); border: none; width: 100%; cursor: pointer;
+    }
+    .play-overlay.hidden { display: none; }
+    .play-circle {
+      width: 72px; height: 72px; border-radius: 50%; background: #e50914;
+      display: grid; place-items: center; box-shadow: 0 10px 30px rgba(229, 9, 20, 0.45);
+      transition: transform 0.15s ease;
+    }
+    .play-overlay:hover .play-circle { transform: scale(1.06); }
+    .play-triangle {
+      width: 0; height: 0; margin-left: 5px;
+      border-top: 14px solid transparent; border-bottom: 14px solid transparent;
+      border-left: 24px solid #fff;
+    }
+    .meta {
+      margin-top: 12px; display: flex; align-items: center;
+      justify-content: space-between; gap: 12px;
+    }
+    .title { font-size: 1rem; font-weight: 600; margin: 0; }
+    .btn {
+      background: #e50914; color: #fff; border: none; border-radius: 8px;
+      padding: 9px 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .msg { text-align: center; padding: 48px 16px; color: #9aa4b2; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="ad-slot" id="ad-top"></div>
+
+    <div class="player-box">
+      <video id="videoEl" controls playsinline preload="metadata"></video>
+      <button class="play-overlay hidden" id="playOverlay" type="button" aria-label="Play video">
+        <span class="play-circle"><span class="play-triangle"></span></span>
+      </button>
+      <div class="msg" id="msg" style="display:none;">Video not found.</div>
+    </div>
+
+    <div class="meta">
+      <h1 class="title" id="videoTitle">Loading...</h1>
+      <button class="btn" id="copyBtn" type="button">Copy Link</button>
+    </div>
+
+    <div class="ad-slot" id="ad-bottom"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCRLsUubgVtORoxtRXkHvftOLUAjrYfykA",
+      authDomain: "videos-8c271.firebaseapp.com",
+      databaseURL: "https://videos-8c271-default-rtdb.firebaseio.com",
+      projectId: "videos-8c271",
+      storageBucket: "videos-8c271.firebasestorage.app",
+      messagingSenderId: "114410080943",
+      appId: "1:114410080943:web:4ebc7c87612a1bae4c625a"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const id = new URLSearchParams(location.search).get("v");
+    const videoEl = document.getElementById("videoEl");
+    const playOverlay = document.getElementById("playOverlay");
+    const msg = document.getElementById("msg");
+    const titleEl = document.getElementById("videoTitle");
+    const copyBtn = document.getElementById("copyBtn");
+
+    if (!id) {
+      videoEl.style.display = "none";
+      msg.textContent = "Invalid video link.";
+      msg.style.display = "block";
+      titleEl.textContent = "No video selected";
+    } else {
+      const snap = await get(ref(db, `videos/${id}`));
+      if (snap.exists()) {
+        const data = snap.val();
+        videoEl.src = data.videoUrl;
+        if (data.posterUrl) videoEl.poster = data.posterUrl;
+        titleEl.textContent = data.title || "Video";
+        document.title = data.title || "Video Player";
+        playOverlay.classList.remove("hidden");
+      } else {
+        videoEl.style.display = "none";
+        msg.style.display = "block";
+        titleEl.textContent = "Not found";
+      }
+    }
+
+    playOverlay.addEventListener("click", async () => {
+      playOverlay.classList.add("hidden");
+      try { await videoEl.play(); } catch {}
+    });
+    videoEl.addEventListener("play", () => playOverlay.classList.add("hidden"));
+    videoEl.addEventListener("pause", () => {
+      if (videoEl.src) playOverlay.classList.remove("hidden");
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(location.href);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => (copyBtn.textContent = "Copy Link"), 1800);
+    });
+  </script>
+</body>
+</html>
