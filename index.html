@@ -40,18 +40,6 @@
       color: var(--ink);
       text-decoration: none;
     }
-    .nav-actions { display: flex; align-items: center; gap: 10px; }
-    .btn-ghost {
-      background: transparent;
-      border: none;
-      color: var(--ink);
-      font-weight: 600;
-      font-size: 0.92rem;
-      padding: 9px 14px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .btn-ghost:hover { background: #eef2f6; }
     .btn-dark {
       background: var(--btn);
       color: #fff;
@@ -183,10 +171,7 @@
 <body>
   <header class="nav">
     <a class="brand" href="./">videy</a>
-    <div class="nav-actions">
-      <button class="btn-ghost" id="authBtn" type="button">Unlock</button>
-      <button class="btn-dark" id="navUploadBtn" type="button">Upload</button>
-    </div>
+    <button class="btn-dark" id="navUploadBtn" type="button">Upload</button>
   </header>
 
   <main class="hero" id="heroView">
@@ -208,25 +193,12 @@
     </div>
   </section>
 
-  <!-- Modal PIN -->
-  <div class="backdrop" id="authModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h2>Admin PIN</h2>
-        <button class="close-btn" data-close="authModal" type="button">&times;</button>
-      </div>
-      <input class="field" type="password" id="pinInput" placeholder="Enter PIN" autocomplete="off" />
-      <button class="btn-dark" id="pinSubmit" type="button" style="width:100%;">Unlock Upload</button>
-      <div class="status" id="authStatus"></div>
-    </div>
-  </div>
-
   <!-- Modal Upload (Simpan Link MP4) -->
   <div class="backdrop" id="uploadModal">
     <div class="modal">
       <div class="modal-head">
         <h2>Upload Video (MP4 Link)</h2>
-        <button class="close-btn" data-close="uploadModal" type="button">&times;</button>
+        <button class="close-btn" id="closeUploadBtn" type="button">&times;</button>
       </div>
       <input class="field" type="text" id="videoTitleInput" placeholder="Title (optional)" />
       <input class="field" type="url" id="videoUrlInput" placeholder="https://example.com/video.mp4" required />
@@ -238,80 +210,24 @@
   </div>
 
   <script>
-    const ADMIN_PIN = "123456"; // Ganti dengan PIN Anda
-    const SESSION_KEY = "videy1";
-
-    const authBtn = document.getElementById("authBtn");
-    const authModal = document.getElementById("authModal");
     const uploadModal = document.getElementById("uploadModal");
-    const authStatus = document.getElementById("authStatus");
     const uploadStatus = document.getElementById("uploadStatus");
+    const shareBox = document.getElementById("shareBox");
 
-    let pendingUploadOpen = false;
-
-    function isUnlocked() {
-      return sessionStorage.getItem(SESSION_KEY) === "1";
-    }
-
-    function syncAuthUi() {
-      authBtn.textContent = isUnlocked() ? "Lock" : "Unlock";
-    }
-
-    function openModal(el) { el.classList.add("open"); }
-    function closeModal(el) { el.classList.remove("open"); }
-
-    document.querySelectorAll("[data-close]").forEach((btn) => {
-      btn.addEventListener("click", () => closeModal(document.getElementById(btn.dataset.close)));
-    });
-    [authModal, uploadModal].forEach((backdrop) => {
-      backdrop.addEventListener("click", (e) => {
-        if (e.target === backdrop) closeModal(backdrop);
-      });
-    });
-
-    authBtn.addEventListener("click", () => {
-      if (isUnlocked()) {
-        sessionStorage.removeItem(SESSION_KEY);
-        syncAuthUi();
-        return;
-      }
-      authStatus.textContent = "";
-      document.getElementById("pinInput").value = "";
-      openModal(authModal);
-    });
-
-    function handleUploadClick() {
-      if (!isUnlocked()) {
-        pendingUploadOpen = true;
-        authStatus.textContent = "Masukkan PIN admin dulu.";
-        document.getElementById("pinInput").value = "";
-        openModal(authModal);
-        return;
-      }
-      document.getElementById("shareBox").style.display = "none";
+    function openUploadModal() {
+      shareBox.style.display = "none";
       uploadStatus.textContent = "";
-      openModal(uploadModal);
+      uploadModal.classList.add("open");
+    }
+    function closeUploadModal() {
+      uploadModal.classList.remove("open");
     }
 
-    document.getElementById("navUploadBtn").addEventListener("click", handleUploadClick);
-    document.getElementById("heroUploadBtn").addEventListener("click", handleUploadClick);
-
-    document.getElementById("pinSubmit").addEventListener("click", () => {
-      const val = document.getElementById("pinInput").value;
-      if (val === ADMIN_PIN) {
-        sessionStorage.setItem(SESSION_KEY, "1");
-        syncAuthUi();
-        authStatus.textContent = "";
-        closeModal(authModal);
-        if (pendingUploadOpen) {
-          pendingUploadOpen = false;
-          document.getElementById("shareBox").style.display = "none";
-          uploadStatus.textContent = "";
-          openModal(uploadModal);
-        }
-      } else {
-        authStatus.textContent = "PIN salah.";
-      }
+    document.getElementById("navUploadBtn").addEventListener("click", openUploadModal);
+    document.getElementById("heroUploadBtn").addEventListener("click", openUploadModal);
+    document.getElementById("closeUploadBtn").addEventListener("click", closeUploadModal);
+    uploadModal.addEventListener("click", (e) => {
+      if (e.target === uploadModal) closeUploadModal();
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
@@ -320,8 +236,6 @@
       copyBtn.textContent = "Copied!";
       setTimeout(() => (copyBtn.textContent = "Copy Link"), 1600);
     });
-
-    syncAuthUi();
   </script>
 
   <script type="module">
@@ -346,14 +260,9 @@
     };
 
     document.getElementById("saveVideoBtn").addEventListener("click", async () => {
-      if (!isUnlocked()) {
-        uploadStatus.textContent = "Sesi terkunci. Klik Lock/Unlock dan masukkan PIN.";
-        return;
-      }
       const title = document.getElementById("videoTitleInput").value.trim() || "Video";
       const videoUrl = document.getElementById("videoUrlInput").value.trim();
       const posterUrl = document.getElementById("posterUrlInput").value.trim();
-      const shareBox = document.getElementById("shareBox");
       const btn = document.getElementById("saveVideoBtn");
 
       if (!isHttpsUrl(videoUrl)) {
