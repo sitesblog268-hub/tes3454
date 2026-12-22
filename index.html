@@ -24,8 +24,6 @@
       display: flex;
       flex-direction: column;
     }
-
-    /* Navbar */
     .nav {
       width: 100%;
       max-width: 1200px;
@@ -42,11 +40,7 @@
       color: var(--ink);
       text-decoration: none;
     }
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
     .btn-ghost {
       background: transparent;
       border: none;
@@ -70,8 +64,6 @@
     }
     .btn-dark:hover { background: var(--btn-hover); }
     .btn-dark:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    /* Hero */
     .hero {
       flex: 1;
       display: flex;
@@ -89,18 +81,8 @@
       font-weight: 800;
       max-width: 620px;
     }
-    .hero p {
-      margin: 14px 0 28px;
-      color: var(--muted);
-      font-size: 1rem;
-    }
-    .hero-cta {
-      padding: 13px 26px;
-      font-size: 0.98rem;
-      border-radius: 999px;
-    }
-
-    /* Player view (?v=...) */
+    .hero p { margin: 14px 0 28px; color: var(--muted); font-size: 1rem; }
+    .hero-cta { padding: 13px 26px; font-size: 0.98rem; border-radius: 999px; }
     .player-wrap {
       display: none;
       width: 100%;
@@ -115,12 +97,7 @@
       overflow: hidden;
       box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
     }
-    video {
-      width: 100%;
-      display: block;
-      background: #000;
-      max-height: 72vh;
-    }
+    video { width: 100%; display: block; background: #000; max-height: 72vh; }
     .player-meta {
       padding: 16px 18px;
       display: flex;
@@ -128,11 +105,7 @@
       justify-content: space-between;
       gap: 12px;
     }
-    .player-title {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 700;
-    }
+    .player-title { margin: 0; font-size: 1rem; font-weight: 700; }
     .player-actions { display: flex; gap: 8px; }
     .btn-outline {
       background: var(--surface);
@@ -144,8 +117,6 @@
       font-size: 0.88rem;
       cursor: pointer;
     }
-
-    /* Modal */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -154,7 +125,7 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 50;
+      z-index: 999;
     }
     .backdrop.open { display: flex; }
     .modal {
@@ -237,8 +208,7 @@
     </div>
   </section>
 
-  <!-- Modal Log In -->
-  <div class="backdrop" id="authModal" aria-hidden="true">
+  <div class="backdrop" id="authModal">
     <div class="modal">
       <div class="modal-head">
         <h2>Log In</h2>
@@ -251,8 +221,7 @@
     </div>
   </div>
 
-  <!-- Modal Upload (Simpan Link MP4) -->
-  <div class="backdrop" id="uploadModal" aria-hidden="true">
+  <div class="backdrop" id="uploadModal">
     <div class="modal">
       <div class="modal-head">
         <h2>Upload Video (MP4 Link)</h2>
@@ -267,43 +236,24 @@
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      onAuthStateChanged,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getDatabase, ref, push, set, get
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyCRLsUubgVtORoxtRXkHvftOLUAjrYfykA",
-      authDomain: "videos-8c271.firebaseapp.com",
-      databaseURL: "https://videos-8c271-default-rtdb.firebaseio.com",
-      projectId: "videos-8c271",
-      storageBucket: "videos-8c271.firebasestorage.app",
-      messagingSenderId: "114410080943",
-      appId: "1:114410080943:web:4ebc7c87612a1bae4c625a"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-
+  <script>
     const authBtn = document.getElementById("authBtn");
     const authModal = document.getElementById("authModal");
     const uploadModal = document.getElementById("uploadModal");
-    const heroView = document.getElementById("heroView");
-    const playerView = document.getElementById("playerView");
+    const authStatus = document.getElementById("authStatus");
+    const uploadStatus = document.getElementById("uploadStatus");
 
-    let currentUser = null;
-    let pendingUploadOpen = false;
+    window.__videyState = {
+      user: null,
+      pendingUploadOpen: false,
+      firebaseReady: false,
+      signOut: null,
+      login: null,
+      saveVideo: null
+    };
 
-    const openModal = (el) => el.classList.add("open");
-    const closeModal = (el) => el.classList.remove("open");
+    function openModal(el) { el.classList.add("open"); }
+    function closeModal(el) { el.classList.remove("open"); }
 
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(document.getElementById(btn.dataset.close)));
@@ -314,41 +264,170 @@
       });
     });
 
-    onAuthStateChanged(auth, (user) => {
-      currentUser = user;
-      authBtn.textContent = user ? "Log Out" : "Log In";
-      if (user && pendingUploadOpen) {
-        pendingUploadOpen = false;
-        closeModal(authModal);
-        openModal(uploadModal);
-      }
-    });
-
     authBtn.addEventListener("click", async () => {
-      if (currentUser) {
-        await signOut(auth);
+      if (window.__videyState.user && window.__videyState.signOut) {
+        await window.__videyState.signOut();
         return;
       }
-      document.getElementById("authStatus").textContent = "";
+      authStatus.textContent = window.__videyState.firebaseReady
+        ? ""
+        : "Firebase SDK belum termuat (cek koneksi / ad-blocker / hosting HTTPS).";
       openModal(authModal);
     });
 
-    const handleUploadClick = () => {
-      if (!currentUser) {
-        pendingUploadOpen = true;
-        document.getElementById("authStatus").textContent = "Log in first to save a video link.";
+    function handleUploadClick() {
+      if (!window.__videyState.firebaseReady) {
+        authStatus.textContent = "Firebase SDK belum termuat (cek koneksi / ad-blocker / hosting HTTPS).";
+        window.__videyState.pendingUploadOpen = true;
+        openModal(authModal);
+        return;
+      }
+      if (!window.__videyState.user) {
+        window.__videyState.pendingUploadOpen = true;
+        authStatus.textContent = "Log in first to save a video link.";
         openModal(authModal);
         return;
       }
       document.getElementById("shareBox").style.display = "none";
-      document.getElementById("uploadStatus").textContent = "";
+      uploadStatus.textContent = "";
       openModal(uploadModal);
-    };
+    }
 
     document.getElementById("navUploadBtn").addEventListener("click", handleUploadClick);
     document.getElementById("heroUploadBtn").addEventListener("click", handleUploadClick);
 
     document.getElementById("loginSubmit").addEventListener("click", async () => {
+      if (!window.__videyState.login) {
+        authStatus.textContent = "Firebase Auth belum siap.";
+        return;
+      }
       const email = document.getElementById("authEmail").value.trim();
       const pass = document.getElementById("authPassword").value;
-      const status = document.getElementById
+      await window.__videyState.login(email, pass);
+    });
+
+    document.getElementById("saveVideoBtn").addEventListener("click", async () => {
+      if (!window.__videyState.saveVideo) {
+        uploadStatus.textContent = "Firebase Database belum siap.";
+        return;
+      }
+      await window.__videyState.saveVideo();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(location.href);
+      const copyBtn = document.getElementById("copyBtn");
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => (copyBtn.textContent = "Copy Link"), 1600);
+    });
+  </script>
+
+  <script type="module">
+    try {
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      const { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+      const { getDatabase, ref, push, set, get } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyCRLsUubgVtORoxtRXkHvftOLUAjrYfykA",
+        authDomain: "videos-8c271.firebaseapp.com",
+        databaseURL: "https://videos-8c271-default-rtdb.firebaseio.com",
+        projectId: "videos-8c271",
+        storageBucket: "videos-8c271.firebasestorage.app",
+        messagingSenderId: "114410080943",
+        appId: "1:114410080943:web:4ebc7c87612a1bae4c625a"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getDatabase(app);
+
+      window.__videyState.firebaseReady = true;
+      window.__videyState.signOut = () => signOut(auth);
+      window.__videyState.login = async (email, pass) => {
+        try {
+          await signInWithEmailAndPassword(auth, email, pass);
+          authStatus.textContent = "Signed in.";
+        } catch (err) {
+          authStatus.textContent = err.message;
+        }
+      };
+
+      const isHttpsUrl = (val) => {
+        try { return new URL(val).protocol === "https:"; } catch { return false; }
+      };
+
+      window.__videyState.saveVideo = async () => {
+        const title = document.getElementById("videoTitleInput").value.trim() || "Video";
+        const videoUrl = document.getElementById("videoUrlInput").value.trim();
+        const posterUrl = document.getElementById("posterUrlInput").value.trim();
+        const shareBox = document.getElementById("shareBox");
+        const btn = document.getElementById("saveVideoBtn");
+
+        if (!isHttpsUrl(videoUrl)) {
+          uploadStatus.textContent = "Enter a valid HTTPS MP4 URL.";
+          return;
+        }
+        if (posterUrl && !isHttpsUrl(posterUrl)) {
+          uploadStatus.textContent = "Poster URL must be HTTPS.";
+          return;
+        }
+
+        btn.disabled = true;
+        shareBox.style.display = "none";
+
+        try {
+          const newRef = push(ref(db, "videos"));
+          await set(newRef, {
+            title,
+            videoUrl,
+            posterUrl: posterUrl || "",
+            createdAt: Date.now()
+          });
+          const shareUrl = `${location.origin}${location.pathname}?v=${newRef.key}`;
+          shareBox.innerHTML = `Share link:<br><a href="${shareUrl}" target="_blank" rel="noopener">${shareUrl}</a>`;
+          shareBox.style.display = "block";
+          document.getElementById("videoUrlInput").value = "";
+          document.getElementById("posterUrlInput").value = "";
+          uploadStatus.textContent = "Saved.";
+        } catch (err) {
+          uploadStatus.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      onAuthStateChanged(auth, (user) => {
+        window.__videyState.user = user;
+        authBtn.textContent = user ? "Log Out" : "Log In";
+        if (user && window.__videyState.pendingUploadOpen) {
+          window.__videyState.pendingUploadOpen = false;
+          closeModal(authModal);
+          openModal(uploadModal);
+        }
+      });
+
+      const videoId = new URLSearchParams(location.search).get("v");
+      if (videoId) {
+        document.getElementById("heroView").style.display = "none";
+        document.getElementById("playerView").style.display = "block";
+        const snap = await get(ref(db, `videos/${videoId}`));
+        const videoEl = document.getElementById("videoEl");
+        const titleEl = document.getElementById("videoTitle");
+        if (snap.exists()) {
+          const data = snap.val();
+          videoEl.src = data.videoUrl;
+          if (data.posterUrl) videoEl.poster = data.posterUrl;
+          titleEl.textContent = data.title || "Video";
+          document.title = `${data.title || "Video"} — videy`;
+        } else {
+          videoEl.style.display = "none";
+          titleEl.textContent = "Video not found.";
+        }
+      }
+    } catch (err) {
+      authStatus.textContent = "Gagal memuat Firebase SDK: " + err.message;
+    }
+  </script>
+</body>
+</html>
